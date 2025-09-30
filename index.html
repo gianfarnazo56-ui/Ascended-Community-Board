@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASCENDED Community Board</title>
+    <!-- Load Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Use Inter font -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0c0d12; /* Very dark background */
+        }
+        
+        /* Custom styles for glow and dynamic effects */
+        /* Enhanced pink glow for deeper, neon-like effect */
+        .pink-glow-shadow {
+            box-shadow: 0 0 25px rgba(255, 0, 150, 0.5), 0 0 10px rgba(236, 72, 153, 0.4); 
+        }
+        /* Sharper neon text shadow */
+        .pink-glow-text {
+            text-shadow: 0 0 10px #ff0099, 0 0 6px #ec4899; 
+        }
+
+        /* Loading ring updated for smoother animation and contrast color (yellow) */
+        .loading-ring {
+            border: 4px solid #374151; 
+            border-top: 4px solid #fde047; /* Vibrant Yellow for contrast */
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s cubic-bezier(0.5, 0, 0.5, 1) infinite; /* Smoother easing */
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Cyber-style border effect for key containers */
+        .cyber-border {
+            border: 1px solid #272a35;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+            transition: box-shadow 0.3s ease-in-out;
+        }
+        .cyber-border:hover {
+            box-shadow: 0 0 15px rgba(236, 72, 153, 0.2); /* Subtle pink hover glow */
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 sm:p-8 flex justify-center bg-gray-900 text-gray-100">
+
+    <div class="w-full max-w-3xl">
+        <header class="text-center mb-10">
+            <!-- Title changed to ASCENDED -->
+            <h1 class="text-6xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-pink-400 to-yellow-300 tracking-tighter pink-glow-text">ASCENDED</h1>
+            <!-- Subtitle updated -->
+            <p class="text-xl text-pink-500 mt-2 font-light tracking-wider">Community Board: Session Data Only</p>
+        </header>
+
+        <!-- User Info & Name Input Area -->
+        <div id="auth-status" class="mb-6 p-5 bg-gray-800 rounded-xl shadow-xl cyber-border text-sm text-gray-400">
+            <div id="loading-indicator" class="flex items-center space-x-2">
+                <div class="loading-ring"></div>
+                <span>Initializing local session...</span>
+            </div>
+            
+            <div id="user-info-display" class="hidden">
+                <p id="current-display-name" class="font-bold text-lg text-yellow-300 mb-2"></p>
+                <p class="text-xs text-gray-400" id="user-secure-id"></p>
+                <!-- Status line updated in JS below -->
+                <p id="firebase-status" class="text-xs font-semibold mt-1 text-yellow-400"></p> 
+            </div>
+
+            <!-- New section for setting display name -->
+            <div id="display-name-input-area" class="mt-4 flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-3">
+                <input type="text" 
+                       id="display-name-input" 
+                       placeholder="Choose your display name (max 20 chars)" 
+                       maxlength="20" 
+                       class="flex-grow p-3 border border-gray-700 bg-gray-900 text-gray-100 rounded-lg focus:ring-2 focus:ring-yellow-400 focus:border-yellow-400 transition duration-150">
+                <button id="set-name-button" 
+                        class="px-5 py-2 bg-pink-600 text-white font-semibold rounded-lg hover:bg-pink-500 transition duration-150 ease-in-out transform hover:scale-[1.02]">
+                    Set Name
+                </button>
+            </div>
+            <div id="name-message" class="text-xs text-pink-400 mt-2 hidden"></div>
+        </div>
+
+        <!-- Comment Input Form - Added pink-glow-shadow -->
+        <div id="comment-input-area" class="bg-gray-800 p-6 rounded-xl shadow-2xl pink-glow-shadow mb-8 cyber-border hidden">
+            <form id="comment-form" class="space-y-4">
+                <textarea id="comment-text" 
+                          placeholder="Share your thoughts..." 
+                          required 
+                          maxlength="500"
+                          class="w-full p-4 border border-gray-700 bg-gray-900 text-gray-100 rounded-lg focus:ring-2 focus:ring-yellow-400 focus:border-yellow-400 transition duration-150 ease-in-out resize-none h-28"></textarea>
+                <div class="flex justify-end">
+                    <!-- Button with stronger shadow and pronounced hover animation -->
+                    <button type="submit" 
+                            id="submit-button"
+                            class="px-8 py-3 bg-pink-600 text-white font-bold rounded-lg shadow-xl shadow-pink-500/40 hover:bg-pink-500 transition duration-300 ease-in-out disabled:opacity-50 transform hover:scale-[1.05]">
+                        Post Comment
+                    </button>
+                </div>
+                <div id="form-message" class="text-sm text-pink-400 mt-2 hidden"></div>
+            </form>
+        </div>
+
+        <!-- Comment Display Section - Title text glow -->
+        <h2 class="text-3xl font-bold text-pink-400 mb-4 tracking-tight pink-glow-text" style="text-shadow: 0 0 3px #ec4899;">Latest Local Comments</h2>
+        <div id="comments-container" class="space-y-4">
+            <!-- Comments will be injected here by JavaScript -->
+            <p id="initial-message" class="text-gray-400 text-center py-8 bg-gray-800 rounded-xl shadow-sm">Be the first to comment!</p>
+        </div>
+    </div>
+
+    <!-- Local JavaScript Logic -->
+    <script type="module">
+        
+        // --- LOCAL APP STATE ---
+        let userId = null;
+        let displayName = 'Anonymous User'; 
+        let localComments = []; // Array to hold temporary comments
+        // --- END LOCAL APP STATE ---
+
+        // UI Elements
+        const loadingIndicatorEl = document.getElementById('loading-indicator');
+        const commentInputArea = document.getElementById('comment-input-area');
+        const commentsContainer = document.getElementById('comments-container');
+        const commentForm = document.getElementById('comment-form');
+        const commentText = document.getElementById('comment-text');
+        const submitButton = document.getElementById('submit-button');
+        const formMessage = document.getElementById('form-message');
+        const initialMessage = document.getElementById('initial-message');
+        const userInfoDisplayEl = document.getElementById('user-info-display');
+        const currentDisplayNameEl = document.getElementById('current-display-name');
+        const userSecureIdEl = document.getElementById('user-secure-id');
+        const displayNameInput = document.getElementById('display-name-input');
+        const setNameButton = document.getElementById('set-name-button');
+        const nameMessageEl = document.getElementById('name-message');
+        const firebaseStatusEl = document.getElementById('firebase-status');
+        
+        /**
+         * Updates the UI to show the current user's display name and temporary ID.
+         */
+        function updateUserInfoUI() {
+            if (userId) {
+                const currentName = displayName.trim() || `User ${userId.substring(0, 8)}`;
+                
+                currentDisplayNameEl.textContent = `Display Name: ${currentName}`;
+                userSecureIdEl.textContent = `Local ID: ${userId} (Temporary session)`;
+                
+                // Set status to reflect non-persistent data
+                firebaseStatusEl.textContent = "Status: Local Session Only (Not Persistent).";
+                firebaseStatusEl.classList.remove('text-green-400', 'text-red-500');
+                firebaseStatusEl.classList.add('text-yellow-400'); // Warning color for temporary mode
+
+                userInfoDisplayEl.classList.remove('hidden');
+            }
+        }
+        
+        /**
+         * Sets the user's display name in memory for this session.
+         * @param {string} name - The new display name.
+         */
+        function setDisplayName(name) {
+            name = name.trim();
+            if (!name) return;
+
+            displayNameInput.value = '';
+            setNameButton.disabled = true;
+            nameMessageEl.textContent = "Name set for this session (not saved).";
+            nameMessageEl.classList.remove('hidden');
+
+            displayName = name; // Set state
+            updateUserInfoUI();
+
+            setNameButton.disabled = false;
+            // Hide message after a delay
+            setTimeout(() => nameMessageEl.classList.add('hidden'), 3000);
+        }
+
+        /**
+         * Initializes the local application setup.
+         */
+        async function initializeAppAndAuth() {
+            // 1. Create a temporary session ID
+            userId = crypto.randomUUID(); 
+            displayName = `Ascender-${userId.substring(0, 4)}`;
+            
+            // 2. Hide loading and show input area
+            loadingIndicatorEl.classList.add('hidden');
+            commentInputArea.classList.remove('hidden');
+            
+            // 3. Initial UI setup
+            updateUserInfoUI(); 
+            renderComments(localComments); 
+            
+            // 4. Set the initial random display name
+            setDisplayName(displayName);
+        }
+
+        /**
+         * Renders the local comments array into the DOM.
+         * @param {Array} comments - Array of local comment objects.
+         */
+        function renderComments(comments) {
+            commentsContainer.innerHTML = '';
+            
+            if (comments.length === 0) {
+                initialMessage.classList.remove('hidden');
+                commentsContainer.appendChild(initialMessage);
+                return;
+            }
+
+            initialMessage.classList.add('hidden');
+            
+            comments.forEach(comment => {
+                // Use local date object's toLocaleString()
+                const date = comment.timestamp.toLocaleString(); 
+
+                const isCurrentUser = userId && comment.userId === comment.userId; 
+                const display = comment.displayName || `User ${comment.userId.substring(0, 8)}...`;
+
+
+                const commentEl = document.createElement('div');
+                // Updated comment card styles: slight hover scale, border on current user comments
+                commentEl.className = `p-5 rounded-xl shadow-2xl transition-all duration-300 transform hover:scale-[1.005] relative ${isCurrentUser 
+                    ? 'bg-gray-700/50 border border-yellow-400/50 shadow-xl shadow-yellow-500/20' 
+                    : 'bg-gray-800 border border-gray-700 shadow-lg hover:shadow-2xl'}`; 
+                
+                commentEl.innerHTML = `
+                    <p class="text-sm font-bold mb-2 ${isCurrentUser ? 'text-yellow-300' : 'text-pink-400'}">
+                        ${isCurrentUser ? `You (${display})` : display}
+                    </p>
+                    <p class="text-gray-200 mb-3 whitespace-pre-wrap leading-relaxed">${comment.text}</p>
+                    <p class="text-xs text-gray-500">${date}</p>
+                `;
+                commentsContainer.appendChild(commentEl);
+            });
+        }
+
+        /**
+         * Handles the form submission for a new comment (saves to local array only).
+         */
+        commentForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const text = commentText.value.trim();
+            if (!text || !userId) {
+                formMessage.textContent = "Comment cannot be empty.";
+                formMessage.classList.remove('hidden');
+                return;
+            }
+            
+            submitButton.disabled = true;
+            submitButton.textContent = 'Adding...';
+            formMessage.classList.add('hidden');
+
+            // 1. Create local comment object
+            const newComment = {
+                text: text,
+                userId: userId,
+                displayName: displayName,
+                timestamp: new Date() // Use local Date object
+            };
+            
+            // 2. Add to the start of the array (newest first)
+            localComments.unshift(newComment); 
+
+            // 3. Render the updated array
+            renderComments(localComments);
+
+            commentText.value = ''; // Clear input on success
+            submitButton.disabled = false;
+            submitButton.textContent = 'Post Comment';
+        });
+        
+        // Event listener for setting the display name
+        setNameButton.addEventListener('click', () => {
+            const newName = displayNameInput.value.trim();
+            if (newName) {
+                setDisplayName(newName);
+            } else {
+                nameMessageEl.textContent = "Please enter a display name.";
+                nameMessageEl.classList.remove('hidden');
+                setTimeout(() => nameMessageEl.classList.add('hidden'), 2000);
+            }
+        });
+
+
+        // Initialize the application when the window loads
+        window.onload = initializeAppAndAuth;
+
+    </script>
+</body>
+</html>
